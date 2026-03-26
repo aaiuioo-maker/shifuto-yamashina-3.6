@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>シフト管理アプリ（山科） v2.47</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, sans-serif; margin: 0; padding: 8px 10px; background-color: #f4f7f6; font-size: 13px; }
+  
+  #splashScreen {
+    position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+    background-color: #2c3e50; color: white; 
+    display: flex; flex-direction: column; justify-content: center; align-items: center;
+    z-index: 10000; transition: opacity 0.5s ease; cursor: pointer;
+  }
+  #splashScreen h1 { font-size: 26px; letter-spacing: 2px; margin-bottom: 10px; text-shadow: 2px 2px 4px rgba(0,0,0,0.5); text-align: center; line-height: 1.4; }
+  #splashScreen p { font-size: 12px; animation: blink 1.5s infinite; color: #cbd5e1; }
+  @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+
+  .top-control-area { display: flex; align-items: center; margin-bottom: 4px; }
+  .date-setter { display: flex; align-items: center; gap: 5px; background: white; padding: 4px 10px; border-radius: 6px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); }
+  .date-setter input { border: 1px solid #ccc; border-radius: 4px; padding: 2px 3px; font-size: 13px; }
+
+  .capture-wrapper { background-color: #f4f7f6; padding: 2px 5px 5px 5px; border-radius: 8px; }
+  .title-area { display: flex; align-items: center; justify-content: space-between; margin-bottom: 6px; flex-wrap: wrap; gap: 8px; }
+  h2 { color: #333; font-size: 16px; margin: 0; white-space: nowrap; }
+  .period { font-size: 11px; color: #555; font-weight: bold; margin-top: 2px; }
+
+  .btn-group { display: flex; gap: 4px; } 
+  .backup-btn { background-color: #5856d6; color: white; border: none; padding: 6px 8px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; }
+  .save-btn { background-color: #007aff; color: white; border: none; padding: 6px 8px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; }
+  .img-btn { background-color: #34c759; color: white; border: none; padding: 6px 8px; border-radius: 6px; font-weight: bold; cursor: pointer; font-size: 11px; }
+
+  .table-container { 
+    width: 100%; 
+    overflow-x: auto; 
+    overflow-y: hidden;
+    background-color: white; 
+    border-radius: 8px; 
+    border: 1px solid #000; 
+    box-sizing: border-box;
+  }
+  
+  table { border-collapse: separate; border-spacing: 0; min-width: auto; } 
+  th, td { border-right: 1px solid #000; border-bottom: 1px solid #000; padding: 0; text-align: center; white-space: nowrap; height: 50px; background-clip: padding-box; } 
+  th { background-color: #e2e8f0; font-size: 11px; padding: 4px 0; color: black; font-weight: bold; line-height: 1.2; }
+  .date-col { width: 34px; min-width: 34px; max-width: 34px; }
+
+  tr:last-child th, tr:last-child td { border-bottom: none; }
+  th:last-child, td:last-child { border-right: none; }
+  th:first-child { border-top-left-radius: 7px; }
+  th:last-child { border-top-right-radius: 7px; }
+  tr:last-child td:first-child { border-bottom-left-radius: 7px; }
+  tr:last-child td:last-child { border-bottom-right-radius: 7px; }
+
+  .sticky-col1 { position: sticky; left: 0; z-index: 2; background-color: #f8fafc; width: 35px; min-width: 35px; max-width: 35px; box-shadow: inset -1px 0 0 #000; }
+  .sticky-col2 { position: sticky; left: 35px; z-index: 2; background-color: #f8fafc; width: 80px; min-width: 80px; max-width: 80px; box-shadow: inset -2px 0 0 #000; }
+  th.sticky-col1, th.sticky-col2 { z-index: 3; background-color: #cbd5e1; }
+
+  .today-highlight { background-color: #e1f5fe !important; }
+  th.today-highlight { background-color: #81d4fa !important; font-weight: bold; }
+  .today-label { font-size: 8px; display: block; color: #ff3b30 !important; margin-bottom: -2px; font-weight: bold; }
+
+  .text-red { color: #ff3b30 !important; font-weight: bold; } 
+  .text-green { color: #008000 !important; font-weight: bold; }
+  .text-purple { color: #8e44ad !important; font-weight: bold; }
+
+  select { width: 100%; height: 100%; border: none; outline: none; text-align: center; text-align-last: center; font-size: 12px; background-color: transparent; appearance: none; color: black; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0; }
+  .cell-stack { display: flex; flex-direction: column; height: 100%; }
+  .cell-stack select { height: 50%; font-size: 11px; } 
+  .cell-stack select:first-child { border-bottom: 1px dotted #ccc; } 
+
+  .shift-blue { color: #0000ff !important; font-weight: bold; } 
+  .shift-brown { color: #8b4513 !important; font-weight: bold; } 
+  .shift-red { color: #ff0000 !important; font-weight: bold; }    
+  .shift-purple { color: #800080 !important; font-weight: bold; } 
+  .shift-darkgreen { color: #006400 !important; font-weight: bold; } 
+  .shift-deep-pink { color: #e91e63 !important; font-weight: bold; } 
+  .bg-yellow { background-color: #fff200 !important; } 
+  .large-text { font-size: 15px !important; }   
+  .medium-text { font-size: 11px !important; }  
+
+  #imageModal { display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.85); z-index: 9999; flex-direction: column; align-items: center; padding-top: 30px; }
+  #imageModal img { max-width: 95%; border: 2px solid white; }
+  #imageModal button { margin-top: 15px; padding: 10px 20px; border-radius: 6px; border: none; background: white; font-weight: bold; }
+</style>
+</head>
+<body>
+
+  <div id="splashScreen" onclick="startApp()">
+    <h1>シフト管理アプリ<br>（山科）</h1>
+    <p>▶ 画面をタップしてスタート</p>
+  </div>
+
+  <div class="top-control-area">
+    <div class="date-setter">
+      <label>開始日:</label>
+      <input type="date" id="startDate" onchange="updateTableDates()">
+    </div>
+  </div>
+
+  <div id="captureArea" class="capture-wrapper">
+    <div class="title-area">
+      <div class="title-left">
+        <h2>シフト管理アプリ（山科）</h2>
+        <div id="displayPeriod" class="period">---</div>
+      </div>
+      <div class="btn-group no-capture">
+        <button class="backup-btn" onclick="exportData()">📤データ保存</button>
+        <button class="backup-btn" onclick="triggerFileInput()">📥復元</button>
+        <input type="file" id="fileInput" accept=".txt" style="display: none;" onchange="importData(event)">
+        <button class="save-btn" onclick="saveData()">💾保存</button>
+        <button class="img-btn" onclick="saveAsImage()">📷画像</button>
+      </div>
+    </div>
+    <div class="table-container" id="scrollContainer">
+      <table id="shiftTable">
+        <thead>
+          <tr id="headerRow">
+            <th class="sticky-col1">役</th>
+            <th class="sticky-col2">氏名</th>
+          </tr>
+        </thead>
+        <tbody id="tableBody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <div id="imageModal">
+    <p style="color:white">画像を長押しして「写真に保存」を選択してください</p>
+    <img id="resultImage" />
+    <button onclick="document.getElementById('imageModal').style.display='none'">閉じる</button>
+  </div>
+
+  <script>
+    let audioCtx;
+    function initAudio() {
+      if (!audioCtx) { audioCtx = new (window.AudioContext || window.webkitAudioContext)(); }
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+    }
+
+    function wakeUpAudio() {
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume();
+      }
+    }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') wakeUpAudio(); });
+    window.addEventListener('focus', wakeUpAudio);
+    document.addEventListener('touchstart', wakeUpAudio, { passive: true });
+    document.addEventListener('click', wakeUpAudio, { passive: true });
+
+    function playSound(type) {
+      if (!audioCtx) return;
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      
+      const osc = audioCtx.createOscillator();
+      const gainNode = audioCtx.createGain();
+      osc.connect(gainNode);
+      gainNode.connect(audioCtx.destination);
+      const now = audioCtx.currentTime;
+
+      if (type === 'start') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(523.25, now);       
+        osc.frequency.setValueAtTime(698.46, now + 0.1); 
+        osc.frequency.setValueAtTime(880.00, now + 0.2); 
+        osc.frequency.setValueAtTime(1046.50, now + 0.3);
+        gainNode.gain.setValueAtTime(0.05, now);
+        gainNode.gain.linearRampToValueAtTime(0, now + 0.6);
+        osc.start(now); osc.stop(now + 0.6);
+      } else if (type === 'click') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(880, now);
+        osc.frequency.exponentialRampToValueAtTime(440, now + 0.1);
+        gainNode.gain.setValueAtTime(0.05, now);
+        gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.1);
+        osc.start(now); osc.stop(now + 0.1);
+      } else if (type === 'save') {
+        osc.type = 'square';
+        osc.frequency.setValueAtTime(1046.50, now); 
+        osc.frequency.setValueAtTime(1318.51, now + 0.1);
+        gainNode.gain.setValueAtTime(0.05, now);
+        gainNode.gain.linearRampToValueAtTime(0, now + 0.4);
+        osc.start(now); osc.stop(now + 0.4);
+      } else if (type === 'scroll') {
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(800, now);
+        gainNode.gain.setValueAtTime(0.015, now); 
+        gainNode.gain.exponentialRampToValueAtTime(0.001, now + 0.02);
+        osc.start(now); 
+        osc.stop(now + 0.02);
+      }
+    }
+
+    function startApp() {
+      initAudio();
+      playSound('start');
+      const splash = document.getElementById('splashScreen');
+      splash.style.opacity = '0';
+      setTimeout(() => { splash.style.display = 'none'; }, 500);
+    }
+
+    const holidays2026 = ["2026-01-01", "2026-01-12", "2026-02-11", "2026-02-23", "2026-03-20", "2026-04-29", "2026-05-03", "2026-05-04", "2026-05-05", "2026-05-06", "2026-07-20", "2026-08-11", "2026-09-21", "2026-09-22", "2026-09-23", "2026-10-12", "2026-11-03", "2026-11-23"];
+    const names = ["松田 裕加里", "合田 尚夫", "山本 晋吾", "福井 祥文", "小倉 忍", "大谷 真平", "熊谷 敦巳", "中原 康子", "森田 まち子", "横堀 敏明", "中西 友理"];
+    const defaultRoles = ["一般", "時給", "時給", "時給", "時給", "時給", "時給", "時給", "時給", "時給", "時給"];
+    
+    // ▼ 修正：「承欠」を追加 ▼
+    const shiftsTop = ["", "週", "非", "年", "CV", "集15", "集16", "集17", "取15", "集中", "集日", "祝", "夏", "冬", "計", "承欠"];
+    const shiftsBottom = ["", "営業", "9時", "日３", "買", "出張", "パック", "通区"];
+
+    const initialDB = {};
+    const baseFeb = "2026-02-22";
+    const baseMar = "2026-03-22";
+
+    const patFeb = [
+      ["週","祝","集中","集中","集日","集中","非","週","集中","非","集中","集日","集中","非","週","非","非","集中","集中","集中","非","週","集中","集中","集中","集中","祝","非"],
+      ["週","集15","集15","集15","非","集16","年","週","集15","集15","非","集15","集15","集15","週","集16","集16","集15","集15","非","年","集15","集15","週","非","集16","非","集15"],
+      ["集15","週","集15","集16","集15","集16","非","集15","週","集16","集15","非","集16","集16","集15","週","集15","集15","集15","集15","非","週","週","集15","集16","集15","集15","非"],
+      ["週","取15","集16","集15","非","集15","集15","週","集15","集16","集15","非","集15","年","週","集15","集15","集16","集16","集15","週","週","集16","集15","集15","集15","非","取15"],
+      ["週","非","CV","非","CV","CV","年","CV","CV","CV","週","CV","CV","非","CV","CV","CV","週","CV","CV","非","CV","CV","CV","週","CV","CV","非"],
+      ["CV","非","CV","CV","取15","週","非","週","CV","CV","非","取15","取15","CV","週","CV","CV","非","CV","CV","取15","週","CV","取15","CV","CV","取15","非"],
+      ["CV","集16","週","取15","非","取15","集16","取15","取15","週","CV","集16","CV","非","取15","取15","週","CV","非","集15","集16","取15","週","CV","非","非","非","集16"],
+      ["取15","CV","週","非","集16","集15","取15","週","集16","集15","取15","集16","非","取15","週","集16","集15","取15","取15","非","CV","週","集16","集15","取15","集15","集16","非"],
+      ["週","CV","集16","CV","集16","非","CV","週","集16","集16","集16","非","集16","CV","週","集16","集16","CV","集16","集16","非","週","非","CV","集16","集16","非","CV"],
+      ["","","","","","","","","","","","","","","","","","","","","","","","","","","",""],
+      ["","","","","","","","","","","","","","","","","","","","","","","","","","","",""]
+    ];
+
+    const patMar = [
+      ["週","集中","集中","年","年","集中","年","週","集中","非","集日","集中","非","集中","週","集中","集日","年","集日","集中","非","週","年","集中","年","年","集中","非"],
+      ["集15","集15","集15","週","集16","集15","非","集15","集15","集15","週","集16","集15","非","集15","週","非","集16","集15","集15","年","週","集15","集15","集16","集15","非","集15"],
+      ["週","集16","集16","集15","集15","非","集15","週","非","集15","集15","集15","集16","集15","週","集15","週","集15","集15","非","年","集15","週","集15","集15","集15","集16","非"],
+      ["週","集15","集15","集15","非","集16","取15","週","集15","集16","集16","集15","非","年","週","非","集16","集15","年","集15","集15","週","集15","集16","集15","非","集15","取15"],
+      ["週","CV","CV","非","CV","CV","年","CV","CV","CV","週","CV","CV","非","CV","CV","CV","週","CV","CV","非","CV","CV","CV","週","CV","CV","非"],
+      ["週","非","取15","CV","取15","取15","CV","週","CV","取15","CV","非","取15","CV","CV","CV","週","CV","取15","非","取15","週","CV","取15","CV","CV","非","CV"],
+      ["取15","取15","週","取15","非","CV","集16","CV","取15","週","取15","非","CV","取15","取15","集15","週","取15","非","CV","集16","CV","取15","週","取15","週","取15","集16"],
+      ["CV","CV","週","集16","集15","集15","非","取15","週","集16","非","取15","集15","CV","週","取15","集15","非","CV","取15","CV","取15","集16","週","非","取15","集15","CV"],
+      ["CV","週","CV","CV","CV","非","CV","週","集16","CV","CV","CV","集16","非","週","集16","CV","CV","非","集16","CV","週","集16","CV","CV","集16","CV","非"],
+      ["週","集16","集16","集16","集16","集16","非","週","集16","集16","集16","集16","集16","非","週","集16","集16","集16","集16","集16","非","週","集16","集16","集16","集16","集16","非"],
+      ["","","","","","","","","","","","","","","","","","","","","","","","","","","",""]
+    ];
+
+    function populateInitialDB() {
+      names.forEach((name, i) => {
+        let dFeb = new Date(baseFeb);
+        for(let d=0; d<28; d++) {
+          let dateStr = new Date(dFeb).toISOString().split('T')[0];
+          initialDB[name + "_" + dateStr] = { t: patFeb[i][d], b: "" };
+          dFeb.setDate(dFeb.getDate() + 1);
+        }
+        let dMar = new Date(baseMar);
+        for(let d=0; d<28; d++) {
+          let dateStr = new Date(dMar).toISOString().split('T')[0];
+          initialDB[name + "_" + dateStr] = { t: patMar[i][d], b: "" };
+          dMar.setDate(dMar.getDate() + 1);
+        }
+      });
+    }
+    populateInitialDB();
+
+    let currentDates = [];
+    const todayStr = new Date().toLocaleDateString('sv-SE');
+
+    function updateTableDates() {
+      const selectedDate = document.getElementById("startDate").value;
+      if(!selectedDate) return;
+      const startDate = new Date(selectedDate);
+      currentDates = [];
+      for(let i=0; i<28; i++) {
+        let d = new Date(startDate); d.setDate(startDate.getDate() + i);
+        currentDates.push(d);
+      }
+      renderHeader(); 
+      renderBody();
+      const endDay = currentDates[27];
+      document.getElementById("displayPeriod").textContent = `${currentDates[0].getMonth()+1}/${currentDates[0].getDate()} 〜 ${endDay.getMonth()+1}/${endDay.getDate()}`;
+    }
+
+    function renderHeader() {
+      const headerRow = document.getElementById("headerRow");
+      while (headerRow.cells.length > 2) headerRow.deleteCell(2);
+      currentDates.forEach(date => {
+        const th = document.createElement("th"); th.className = "date-col";
+        const dateStr = date.toLocaleDateString('sv-SE');
+        const dayIdx = date.getDay(); 
+        
+        if (dateStr === todayStr) { 
+          th.classList.add("today-highlight"); 
+          th.innerHTML = `<span class="today-label">今日</span>${date.getMonth()+1}/${date.getDate()}<br>(${["日","月","火","水","木","金","土"][dayIdx]})`; 
+        } else {
+          th.innerHTML = `${date.getMonth()+1}/${date.getDate()}<br>(${["日","月","火","水","木","金","土"][dayIdx]})`;
+        }
+        
+        if (holidays2026.includes(dateStr)) th.classList.add("text-purple");
+        else if (dayIdx === 0) th.classList.add("text-red");   
+        else if (dayIdx === 6) th.classList.add("text-green"); 
+        headerRow.appendChild(th);
+      });
+    }
+
+    function renderBody() {
+      const tbody = document.getElementById("tableBody"); tbody.innerHTML = "";
+      const userDB = JSON.parse(localStorage.getItem('shift_master_db_v2') || "{}");
+      names.forEach((name, i) => {
+        let tr = document.createElement("tr");
+        tr.appendChild(createTd("sticky-col1", createSelect(["一般", "時給", ""], defaultRoles[i], "select-role")));
+        tr.appendChild(createTd("sticky-col2", createSelect(names, name, "select-name")));
+        currentDates.forEach((date, dIdx) => {
+          const dateStr = date.toISOString().split('T')[0];
+          const personKey = name + "_" + dateStr;
+          let td = document.createElement("td"); td.className = "date-col";
+          if (dateStr === todayStr) td.classList.add("today-highlight");
+          
+          let val = userDB[personKey] || initialDB[personKey] || { t: "", b: "" };
+          let sTop = createSelect(shiftsTop, val.t, "select-top"); 
+          let sBottom = createSelect(shiftsBottom, val.b, "select-bottom");
+          
+          sTop.addEventListener("change", function() { playSound('click'); updateStyles(this); });
+          sBottom.addEventListener("change", function() { playSound('click'); updateStyles(this); });
+          
+          let stack = document.createElement("div"); 
+          stack.className = "cell-stack";
+          stack.appendChild(sTop); stack.appendChild(sBottom);
+          td.appendChild(stack); tr.appendChild(td);
+          updateStyles(sTop);
+        });
+        tbody.appendChild(tr);
+      });
+    }
+
+    function createTd(className, child) { let td = document.createElement("td"); td.className = className; td.appendChild(child); return td; }
+    function createSelect(options, selectedValue, className) {
+      let sel = document.createElement("select"); sel.className = "select-data " + className;
+      options.forEach(optVal => {
+        let opt = document.createElement("option"); opt.value = optVal; opt.textContent = optVal;
+        if(optVal === selectedValue) opt.selected = true; sel.appendChild(opt);
+      });
+      return sel;
+    }
+
+    function updateStyles(el) {
+      const parentTd = el.closest("td");
+      const sTop = parentTd.querySelector('.select-top');
+      const sBottom = parentTd.querySelector('.select-bottom');
+
+      sTop.classList.remove("large-text", "medium-text", "shift-blue", "shift-brown", "shift-red", "shift-purple", "shift-darkgreen", "shift-deep-pink");
+      if (sTop.value.length === 1 && sTop.value !== "") sTop.classList.add("large-text");
+      else if (sTop.value.length >= 2) sTop.classList.add("medium-text");
+
+      if (sTop.value === "集15") sTop.classList.add("shift-blue");
+      else if (sTop.value === "集16") sTop.classList.add("shift-brown");
+      else if (sTop.value === "集17") sTop.classList.add("shift-red");
+      else if (sTop.value === "CV") sTop.classList.add("shift-deep-pink");
+      else if (sTop.value === "取15") sTop.classList.add("shift-darkgreen");
+
+      // ▼ 修正：「承欠」を黄色ハイライトの条件に追加 ▼
+      const yellowItems = ["非", "週", "年", "夏", "冬", "祝", "計", "承欠"];
+      if (yellowItems.includes(sTop.value)) {
+        if (sBottom.value === "買") parentTd.classList.remove("bg-yellow");
+        else parentTd.classList.add("bg-yellow");
+      } else {
+        parentTd.classList.remove("bg-yellow");
+      }
+    }
+
+    function saveData() {
+      playSound('save');
+      const db = JSON.parse(localStorage.getItem('shift_master_db_v2') || "{}");
+      const rows = document.getElementById("tableBody").rows;
+      names.forEach((name, i) => {
+        const tr = rows[i];
+        currentDates.forEach((date, dIdx) => {
+          const dateStr = date.toISOString().split('T')[0];
+          const personKey = name + "_" + dateStr;
+          db[personKey] = {
+            t: tr.cells[dIdx + 2].querySelector('.select-top').value,
+            b: tr.cells[dIdx + 2].querySelector('.select-bottom').value
+          };
+        });
+      });
+      localStorage.setItem('shift_master_db_v2', JSON.stringify(db));
+      alert("カレンダーに保存しました！");
+    }
+
+    function exportData() {
+      playSound('save');
+      const data = localStorage.getItem('shift_master_db_v2');
+      if (!data) return alert("保存するデータがありません。先に「💾保存」を行ってください。");
+      const ta = document.createElement("textarea"); ta.value = data; document.body.appendChild(ta);
+      ta.select(); document.execCommand("copy"); document.body.removeChild(ta);
+      const blob = new Blob([data], { type: 'text/plain' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = "シフト管理_バックアップ.txt";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a); URL.revokeObjectURL(url);
+      alert("テキストをコピーし、バックアップファイルをダウンロードしました。");
+    }
+
+    function triggerFileInput() { document.getElementById('fileInput').click(); }
+
+    function importData(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = function(e) {
+        try {
+          playSound('save');
+          JSON.parse(e.target.result); 
+          localStorage.setItem('shift_master_db_v2', e.target.result);
+          alert("バックアップデータを復元しました！");
+          location.reload();
+        } catch (err) { alert("ファイルの読み込みに失敗しました。"); }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function saveAsImage() {
+      playSound('save');
+      const area = document.getElementById("captureArea");
+      const container = document.querySelector(".table-container");
+      const btnGroup = document.querySelector(".btn-group");
+      
+      const originalOverflowX = container.style.overflowX;
+      const originalOverflowY = container.style.overflowY;
+      const originalWidth = area.style.width;
+      
+      btnGroup.style.display = "none"; 
+      container.style.overflowX = 'visible'; 
+      container.style.overflowY = 'visible'; 
+      area.style.width = 'max-content';
+      
+      html2canvas(area, { scale: 2 }).then(canvas => {
+        btnGroup.style.display = "flex"; 
+        container.style.overflowX = originalOverflowX; 
+        container.style.overflowY = originalOverflowY; 
+        area.style.width = originalWidth;
+        document.getElementById("resultImage").src = canvas.toDataURL("image/png");
+        document.getElementById("imageModal").style.display = "flex";
+      });
+    }
+
+    window.onload = () => {
+      const today = new Date();
+      const year = today.getFullYear();
+      const month = String(today.getMonth() + 1).padStart(2, '0');
+      const day = String(today.getDate()).padStart(2, '0');
+      document.getElementById("startDate").value = `${year}-${month}-${day}`;
+      
+      updateTableDates();
+
+      const scrollContainer = document.getElementById("scrollContainer");
+      const colWidth = 35; 
+      let lastScrollCol = Math.floor(scrollContainer.scrollLeft / colWidth);
+      
+      scrollContainer.addEventListener('scroll', () => {
+        const currentCol = Math.floor(scrollContainer.scrollLeft / colWidth);
+        if (currentCol !== lastScrollCol) { 
+          playSound('scroll');
+          lastScrollCol = currentCol;
+        }
+      });
+    };
+  </script>
+</body>
+</html>
